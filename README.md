@@ -2,11 +2,9 @@
 
 A ROS 2 package for drift-free localization in warehouse environments and other GPS-denied spaces. The system combines **Odometry** data with **ArUco/AprilTag marker detection** to produce a globally consistent `map` to `odom` transform without any active infrastructure (no UWB anchors, no Wi-Fi fingerprinting, no surveying). 
 
+The following video is a demo of how this package was used for drone localization in a warehouse. The green path is multi-fisheye-camera VIO output and blue path is the drift-corrected path using AR markers. Upon seeing any of the markers, it does a full history correction using iSAM2 aglorithm from GTSAM library. 
 
-
----
-
-<video src="docs/demo.mp4" controls width="100%"></video>
+[![Demo](docs/thumpnail_warehouse.drawio.png)](https://youtu.be/PE_jKi-aZaw)
 
 ---
 
