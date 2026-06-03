@@ -1,0 +1,6 @@
+# Python dependencies for ar_slam
+# Install inside the Docker container before building the workspace:
+#   pip install -r /d2slam_ws/src/ar_slam/requirements.txt
+
+gtsam>=4.1
+numpy

@@ -1,0 +1,51 @@
+# ar_mapper.yaml  –  Configuration for the ar_mapper node (Node 1).
+#
+# Load with:
+#   ros2 run ar_slam ar_mapper --ros-args --params-file config/ar_mapper.yaml
+# or via the launch file:
+#   ros2 launch ar_slam ar_mapper.launch.py
+
+ar_mapper:
+  ros__parameters:
+
+    # ── Recording source ────────────────────────────────────────────────
+    # Path to the Record3D .r3d file (or already-extracted directory).
+    recording: "/d2slam_ws/src/ar_slam/data/2026-05-28--10-57-58.r3d"
+
+    # ── Detection settings ───────────────────────────────────────────────
+    freq_hz: 10.0   # temporal sampling from the 60-fps stream
+
+    # ArUco / AprilTag dictionary (see detection.py for supported values).
+    aruco_dict: "DICT_APRILTAG_25H9"
+
+    # Physical side length of the printed markers [metres]
+    # Measured via measure_marker_size.py: 25.08 cm ± 0.25 cm
+    marker_size: 0.2508
+
+    # ── Output ──────────────────────────────────────────────────────────
+    # Where to write the optimised marker CSV; ar_localizer reads this at startup.
+    markers_csv_out: "markers_optimized.csv"
+
+    # Coordinate frame name used when publishing RViz2 markers
+    frame_id: "map"
+
+    # ── Visualisation scale ──────────────────────────────────────────────
+    marker_viz_scale: 5.0   # visual scale in RViz (5–10 makes small markers visible)
+
+    # ── Debug options ────────────────────────────────────────────────────
+    show_detection: false   # open a live OpenCV window during detection
+    save_detections: ""     # directory for annotated frames (empty = disabled)
+    debug_detect: false     # show adaptive-threshold side-by-side
+    try_all_dicts: false    # probe every dictionary then exit
+
+    # ── Reference marker ────────────────────────────────────────────────
+    # Marker placed at the map origin.  -1 = auto (lowest detected ID).
+    reference_marker_id: 0
+
+    # ── Noise model sigmas ───────────────────────────────────────────────
+    # Each vector is [rot_x_rad, rot_y_rad, rot_z_rad, tx_m, ty_m, tz_m].
+    # These control how much the optimiser trusts each type of measurement.
+    noise:
+      prior:  [0.0001, 0.0001, 0.0001, 0.001, 0.001, 0.001]  # tight anchor at map origin
+      odom:   [0.015, 0.015, 0.015, 0.10, 0.10, 0.10]         # ARKit VIO accuracy
+      marker: [0.1, 0.1, 0.1, 0.05, 0.05, 0.05]               # solvePnP quality

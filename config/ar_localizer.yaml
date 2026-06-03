@@ -1,0 +1,133 @@
+ar_localizer:
+  ros__parameters:
+
+    # ── Landmark map ─────────────────────────────────────────────────────
+    # Path to the CSV produced by ar_mapper (markers_optimized.csv).
+    # Must exist before ar_localizer starts.
+    landmark_csv: "/d2slam_ws/src/ar_slam/config/markers_optimized.csv"
+
+    # ── Marker detection ─────────────────────────────────────────────────
+    aruco_dict:  "DICT_APRILTAG_25H9"
+    marker_size:  0.2508            # physical side length [m]
+
+    # Scale factor for RViz landmark quad display (1.0 = true size)
+    marker_viz_scale: 1.0
+
+    # ── Global settings ───────────────────────────────────────────────────
+    # Set true if the odometry publishes IMU-frame pose (D2SLAM VIO does this).
+    odom_is_imu: true
+
+    # Number of recent detection events to keep visible in RViz.
+    max_det_viz: 5
+
+    # Publish rate for the combined detection image [Hz].
+    # Decoupled from detection speed — set freely without affecting localization.
+    vis_hz: 10.0
+
+    # Odometry topic.
+    # /imu_propagation is published by D2VINS at 200 Hz, stamped at IMU time.
+    # This gives much denser ring-buffer coverage than /odometry (~10-20 Hz).
+    odom_topic: "/odometry"
+
+    # ── Camera sources ────────────────────────────────────────────────────
+    # Each cameraK group defines one image source.  Supported types:
+    #   quadcam_fisheye  – N sub-cameras tiled horizontally; Scaramuzza omni model.
+    #   mono_pinhole     – single camera, pinhole + radtan (Kalibr format).
+    # All calib files must share the same physical IMU.  Leave type empty to disable.
+
+    camera0:
+      type:             "quadcam_fisheye"
+      topic:            "/multicam/full_frame/image_raw/compressed"
+      compressed:       true
+      flip_rgb:         true
+      calib_file:       "/d2slam_ws/src/ar_slam/config/fisheye_cams3.yaml"
+      clahe_clip_limit: 0.0   # 0 = disabled; >0 enables CLAHE (e.g. 6.0)
+      clahe_tile_size:  4
+      blur_kernel_size: 1     # 1 = no blur
+      detect_every_n:   1
+      min_marker_px:    35    # reject if marker side < this many pixels
+      max_marker_px:    100000  # no upper limit by default
+      fov_center_pct:   100   # only use central N% of each sub-image (100 = full FOV)
+      # t_imu = t_cam + timeshift_cam_imu_s (Kalibr convention).
+      # Tune until sync_offset in TIMING logs < half the odom message interval.
+      timeshift_cam_imu_s: -0.027
+      detection_scale: 1.0
+
+    camera1:  # example: downward mono pinhole camera
+      type:             "mono_pinhole"
+      topic:            "/image_raw/compressed"
+      compressed:       true
+      flip_rgb:         false
+      calib_file:       "/d2slam_ws/src/ar_slam/config/calibration_bag-camchain-imucam.yaml"
+      clahe_clip_limit: 3.0
+      clahe_tile_size:  4
+      blur_kernel_size: 1
+      detect_every_n:   1
+      min_marker_px:    100    # mono cam has different resolution/FOV
+      max_marker_px:    100000
+      fov_center_pct:   100   # only use central N% of each sub-image (100 = full FOV)
+      # t_imu = t_cam + timeshift_cam_imu_s — see camera0.
+      timeshift_cam_imu_s: -0.040
+      # detection_scale: downscale factor applied to the image before ArUco detection.
+      # Corners are unscaled back immediately so PnP accuracy is not affected.
+      # 0.5 = half linear resolution → ~4x faster detection.
+      detection_scale: 0.5
+
+    # ── Optimizer ────────────────────────────────────────────────────────
+    # "isam2"          — incremental GTSAM iSAM2 (default, no bound on history)
+    # "sliding_window" — manual rolling-window batch LM (bounded memory)
+    optimizer: "isam2"
+
+    sliding_window:
+      window_size: 20   # number of poses to keep when optimizer=sliding_window
+
+    # ── Coordinate frames (REP-105) ───────────────────────────────────────
+    frames:
+      map:        "map"
+      odom:       "odom"
+      base_link:  "base_link"
+      camera:     "camera_0"   # frame name of camera-0 link (for TF lookups)
+
+    # ── Noise model sigmas ───────────────────────────────────────────────
+    # Each vector is [rot_x_rad, rot_y_rad, rot_z_rad, tx_m, ty_m, tz_m].
+    noise:
+      # Gauge anchor only — must be loose so landmarks freely position the trajectory.
+      prior_odom: [3.14159, 3.14159, 3.14159, 1000.0, 1000.0, 1000.0]
+
+      odom: [0.035, 0.035, 0.035, 0.10, 0.10, 0.10]  # typical VIO accuracy
+
+      # High rotation sigma: corrections are primarily positional.
+      # A Huber M-estimator down-weights outlier detections.
+      marker: [0.05, 0.05, 0.05, 0.04, 0.04, 0.04]
+
+    # ── Detection quality filters ─────────────────────────────────────────
+    marker_max_reproj_err: 0.005   # reprojection RMSE [rad, unit-focal]; good detections < 0.005
+
+    # ── ArUco geometry filters ────────────────────────────────────────────
+    # Per-camera pixel-size limits (min_marker_px / max_marker_px) are set in
+    # each cameraK block above.  These params apply to all cameras.
+    detect.min_perim_rate: 0.005   # min marker perimeter / image perimeter (ArUco built-in)
+    detect.max_side_ratio: 8.0     # max(side)/min(side) — rejects stretched quads
+
+    # ── Detection consistency gate ────────────────────────────────────────
+    # A marker enters the graph only after min_observations consistent sightings
+    # (position std-dev < max_pos_std_m in the odom frame).
+    detection_gate:
+      min_observations: 3    # 1 = no buffering; 3–5 typical for 10 fps
+      max_pos_std_m:    0.15  # [m]; tighten to 0.05–0.10 in stable environments
+
+    # ── TF smoothing window ───────────────────────────────────────────────
+    # T_map_odom is published as the SE(3) average over the last N iSAM2 nodes.
+    # 1 = no smoothing (raw estimate).  10–20 is a good default.
+    tf_smooth_window: 20
+
+    # ── Camera-0 to base_link extrinsic ──────────────────────────────────
+    # T_odom_cam: 4×4 row-major flat list (16 floats).
+    # This describes the pose of camera-0 in the base_link (odom-body) frame.
+    # Set from your robot's URDF / TF tree.  Identity is the default.
+    T_odom_cam: [
+      1.0, 0.0, 0.0, 0.0,
+      0.0, 1.0, 0.0, 0.0,
+      0.0, 0.0, 1.0, 0.0,
+      0.0, 0.0, 0.0, 1.0
+    ]

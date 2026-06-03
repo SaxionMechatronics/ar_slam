@@ -1,0 +1,16 @@
+# IDE / editor config (not for version control)
+.github/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+
+# ROS2 build artifacts
+install/
+log/
+
+# Data files (large recordings — do not commit)
+data/
